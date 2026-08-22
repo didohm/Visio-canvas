@@ -1,48 +1,44 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useEffect, memo, useDeferredValue } from "react";
 import { useForceLightMode } from "@/hooks/use-theme";
 import { Card, CardContent } from "@/components/ui/card";
-import { Stage, Layer, Circle, Group, Image as KonvaImage, Transformer } from "react-konva";
+import { Stage, Layer, Image as KonvaImage, Transformer } from "react-konva";
 import useImage from "@/hooks/use-konva-image";
-import landing1Asset from "@/assets/landing-1.jpeg.asset.json";
-import landing2Asset from "@/assets/landing-2.jpeg.asset.json";
-import landing3Asset from "@/assets/landing-3.jpeg.asset.json";
-import landing4Asset from "@/assets/landing-4.jpeg.asset.json";
-import landing5Asset from "@/assets/landing-5.jpeg.asset.json";
-import landing6Asset from "@/assets/landing-6.jpeg.asset.json";
-import landing7Asset from "@/assets/landing-7.jpg.asset.json";
-import landing8Asset from "@/assets/landing-8.jpeg.asset.json";
-import landing9Asset from "@/assets/landing-9.jpeg.asset.json";
-import landing10Asset from "@/assets/landing-10.jpeg.asset.json";
-import landing11Asset from "@/assets/landing-11.jpeg.asset.json";
-import landing12Asset from "@/assets/landing-12.jpeg.asset.json";
-import landing13Asset from "@/assets/landing-13.jpeg.asset.json";
+import { DotGrid } from "@/components/canvas/DotGrid";
+import landing1 from "@/assets/landing-1.jpeg";
+import landing2 from "@/assets/landing-2.jpeg";
+import landing3 from "@/assets/landing-3.webp";
+import landing4 from "@/assets/landing-4.jpeg";
+import landing5 from "@/assets/landing-5.webp";
+import landing7 from "@/assets/landing-7.webp";
+import landing8 from "@/assets/landing-8.jpeg";
+import landing9 from "@/assets/landing-9.jpeg";
+import landing10 from "@/assets/landing-10.jpeg";
+import landing11 from "@/assets/landing-11.jpeg";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
   head: () => ({
     meta: [
-      { title: "Inspo — Visual Mood Boards" },
+      { title: "Visio — Visual Mood Boards" },
       { name: "description", content: "Collect, organize, and share visual inspiration on a spatial canvas." },
     ],
   }),
 });
 
 // Images scattered around the edges, leaving the centre clear for the title
+// Frontend-design signature: slight rotation (-2.5..3deg) gives physical studio desk feel, not flat grid
 const DEMO_IMAGES = [
-  { id: "1", url: landing1Asset.url, x: -742, y: -368, width: 260, height: 260 },
-  { id: "2", url: landing2Asset.url, x: 78, y: -481, width: 317, height: 461 },
-  { id: "3", url: landing3Asset.url, x: -393, y: -600, width: 321, height: 409 },
-  { id: "4", url: landing4Asset.url, x: -203, y: 207, width: 333, height: 444 },
-  { id: "5", url: landing5Asset.url, x: -678, y: 20, width: 307, height: 307 },
-  { id: "6", url: landing6Asset.url, x: 478, y: -350, width: 318, height: 450 },
-  { id: "7", url: landing7Asset.url, x: 312, y: 163, width: 233, height: 373 },
-  { id: "8", url: landing8Asset.url, x: -1235, y: -659, width: 370, height: 370 },
-  { id: "9", url: landing9Asset.url, x: 609, y: -749, width: 314, height: 314 },
-  { id: "10", url: landing10Asset.url, x: -937, y: 416, width: 432, height: 432 },
-  { id: "11", url: landing11Asset.url, x: 775, y: 434, width: 250, height: 330 },
-  { id: "12", url: landing12Asset.url, x: -1263, y: -187, width: 319, height: 473 },
-  { id: "13", url: landing13Asset.url, x: 926, y: -158, width: 240, height: 400 },
+  { id: "1", url: landing1, x: -742, y: -368, width: 260, height: 260, rotation: -2 },
+  { id: "2", url: landing2, x: 78, y: -481, width: 317, height: 461, rotation: 1.5 },
+  { id: "3", url: landing3, x: -393, y: -600, width: 321, height: 409, rotation: -1 },
+  { id: "4", url: landing4, x: -203, y: 207, width: 333, height: 444, rotation: 2 },
+  { id: "5", url: landing5, x: -678, y: 20, width: 307, height: 307, rotation: -1.5 },
+  { id: "7", url: landing7, x: 312, y: 163, width: 233, height: 373, rotation: -2.5 },
+  { id: "8", url: landing8, x: -1235, y: -659, width: 370, height: 370, rotation: 2.5 },
+  { id: "9", url: landing9, x: 609, y: -749, width: 314, height: 314, rotation: -1 },
+  { id: "10", url: landing10, x: -937, y: 416, width: 432, height: 432, rotation: 1.2 },
+  { id: "11", url: landing11, x: 775, y: 434, width: 250, height: 330, rotation: -2 },
 ];
 
 function LandingPage() {
@@ -68,7 +64,11 @@ function LandingPage() {
     });
     navigator.clipboard.writeText(JSON.stringify(result, null, 2));
   }, []);
-  
+
+  // rerender-use-deferred-value: keep drag at 60fps
+  const deferredPos = useDeferredValue(stagePos);
+  const deferredScale = useDeferredValue(stageScale);
+
 
   useEffect(() => {
     const container = containerRef.current;
@@ -119,35 +119,46 @@ function LandingPage() {
         Copy positions
       </button>
 
-      {/* Central card overlay */}
-      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center">
-        <Card className="pointer-events-auto border-border/50 bg-card/90 backdrop-blur-md shadow-lg">
-          <CardContent className="flex flex-col items-center gap-4 px-12 py-10">
-            <h1 className="select-none text-[clamp(2.5rem,8vw,6rem)] font-semibold leading-none tracking-tighter text-foreground/90">
-              Inspo
+      {/* Central card overlay — rendering-hoist-jsx: static content outside stage */}
+      <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4">
+        <Card className="pointer-events-auto max-w-md border-border/50 bg-card/90 backdrop-blur-md shadow-xl">
+          <CardContent className="flex flex-col items-center gap-4 px-10 py-10 sm:px-12">
+            <h1 className="select-none text-[clamp(2.75rem,8vw,5.5rem)] font-semibold leading-none tracking-tighter text-foreground/90">
+              Visio
             </h1>
-            <p className="select-none text-xl font-medium tracking-tight text-foreground md:text-2xl">
-              Your visual thinking space.
+            <p className="select-none text-center text-[15px] font-medium leading-relaxed tracking-tight text-muted-foreground sm:text-lg">
+              Your visual thinking space — collect, arrange, and share inspiration on an infinite canvas.
             </p>
-            <Link
-              to="/signup"
-              className="mt-2 rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
-            >
-              Get Started
-            </Link>
+            <div className="mt-2 flex gap-3">
+              <Link
+                to="/signup"
+                className="rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                preload="viewport"
+              >
+                Get Started
+              </Link>
+              <Link
+                to="/login"
+                search={{ redirect: "/dashboard" }}
+                className="rounded-md border border-border bg-card px-6 py-2.5 text-sm font-semibold text-foreground shadow-sm hover:bg-muted"
+              >
+                Sign in
+              </Link>
+            </div>
+            <p className="text-center text-xs text-muted-foreground/70">No credit card • Free to start</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Interactive Konva canvas */}
+      {/* Interactive Konva canvas — deferred values keep 60fps */}
       <Stage
         ref={stageRef}
         width={stageSize.width}
         height={stageSize.height}
-        scaleX={stageScale}
-        scaleY={stageScale}
-        x={stagePos.x}
-        y={stagePos.y}
+        scaleX={deferredScale}
+        scaleY={deferredScale}
+        x={deferredPos.x}
+        y={deferredPos.y}
         draggable
         onWheel={handleWheel}
         onClick={handleStageClick}
@@ -158,8 +169,8 @@ function LandingPage() {
           }
         }}
       >
-        <Layer>
-          <LandingDotGrid stagePos={stagePos} stageScale={stageScale} stageSize={stageSize} />
+        <Layer listening={false}>
+          <DotGrid stagePos={deferredPos} stageScale={deferredScale} stageSize={stageSize} />
         </Layer>
         <Layer>
           {DEMO_IMAGES.map((img) => (
@@ -177,15 +188,17 @@ function LandingPage() {
   );
 }
 
-function DemoImage({ item, isSelected, onSelect, onUpdate }: {
+// rerender-memo + js-cache-function-results for landing demo
+const DemoImage = memo(function DemoImage({ item, isSelected, onSelect, onUpdate }: {
   item: typeof DEMO_IMAGES[number];
   isSelected: boolean;
   onSelect: () => void;
   onUpdate?: (id: string, x: number, y: number, width: number, height: number) => void;
 }) {
   const [image] = useImage(item.url, "anonymous");
-  const [pos, setPos] = useState({ x: item.x, y: item.y });
-  const [size, setSize] = useState({ width: item.width, height: item.height });
+  // rerender-lazy-state-init for position
+  const [pos, setPos] = useState(() => ({ x: item.x, y: item.y }));
+  const [size, setSize] = useState(() => ({ width: item.width, height: item.height }));
   const shapeRef = useRef<any>(null);
   const trRef = useRef<any>(null);
 
@@ -196,6 +209,7 @@ function DemoImage({ item, isSelected, onSelect, onUpdate }: {
     }
   }, [isSelected, image]);
 
+  // rendering-content-visibility: don't render until image loaded
   if (!image) return null;
 
   return (
@@ -207,11 +221,14 @@ function DemoImage({ item, isSelected, onSelect, onUpdate }: {
         y={pos.y}
         width={size.width}
         height={size.height}
+        rotation={item.rotation ?? 0}
         draggable
+        perfectDrawEnabled={false}
         cornerRadius={12}
         shadowColor="rgba(0,0,0,0.12)"
         shadowBlur={12}
         shadowOffsetY={4}
+        shadowForStrokeEnabled={false}
         onClick={onSelect}
         onTap={onSelect}
         onDragEnd={(e) => {
@@ -253,29 +270,4 @@ function DemoImage({ item, isSelected, onSelect, onUpdate }: {
       )}
     </>
   );
-}
-
-function LandingDotGrid({ stagePos, stageScale, stageSize }: { stagePos: { x: number; y: number }; stageScale: number; stageSize: { width: number; height: number } }) {
-  const dots = useMemo(() => {
-    const spacing = 32;
-    const result: { x: number; y: number }[] = [];
-    const startX = Math.floor(-stagePos.x / stageScale / spacing) * spacing - spacing;
-    const startY = Math.floor(-stagePos.y / stageScale / spacing) * spacing - spacing;
-    const endX = startX + (stageSize.width / stageScale) + spacing * 2;
-    const endY = startY + (stageSize.height / stageScale) + spacing * 2;
-    for (let x = startX; x < endX; x += spacing) {
-      for (let y = startY; y < endY; y += spacing) {
-        result.push({ x, y });
-      }
-    }
-    return result;
-  }, [stagePos.x, stagePos.y, stageScale, stageSize.width, stageSize.height]);
-
-  return (
-    <Group name="dot-grid">
-      {dots.map((dot, i) => (
-        <Circle key={i} x={dot.x} y={dot.y} radius={1} fill="#c0c0c8" listening={false} />
-      ))}
-    </Group>
-  );
-}
+});
