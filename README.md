@@ -231,8 +231,8 @@ Visio is a web-based visual mood board and inspiration canvas platform that serv
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
+git clone https://github.com/didohm/Visio-canvas.git
+cd Visio-canvas
 npm i
 npm run dev
 ```
