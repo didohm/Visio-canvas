@@ -159,10 +159,15 @@ function devServerFnErrorLogger() {
   };
 }
 
-export default defineConfig(({ command }) => {
-  // Use Cloudflare Workers plugin for builds (produces worker output)
-  // Skip for dev server (command=serve) since workerd runtime isn't available
-  const useCloudflare = command === "build";
+export default defineConfig(() => {
+  // Only enable Cloudflare plugin when explicitly requested.
+  // Vercel builds must NOT use it - it externalizes react for the workerd
+  // SSR environment which then conflicts with manualChunks.
+  // Enable with ENABLE_CLOUDFLARE=true or when deploying to Cloudflare.
+  const useCloudflare =
+    process.env.ENABLE_CLOUDFLARE === "true" ||
+    process.env.CF_PAGES === "1" ||
+    process.env.CLOUDFLARE === "1";
 
   return {
     server: {
@@ -175,35 +180,44 @@ export default defineConfig(({ command }) => {
       },
     },
     build: {
-      // bundle-splitting & bundle-analyzable-paths
-      rollupOptions: {
-        output: {
-          manualChunks: {
-            react: ["react", "react-dom"],
-            konva: ["konva", "react-konva"],
-            query: ["@tanstack/react-query", "@tanstack/react-router"],
-            dnd: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
-            supabase: ["@supabase/supabase-js"],
-            motion: ["framer-motion"],
-            charts: ["recharts"],
-            carousel: ["embla-carousel-react"],
-            cmdk: ["cmdk"],
-            colorthief: ["colorthief"],
-            radix: [
-              "@radix-ui/react-accordion",
-              "@radix-ui/react-alert-dialog",
-              "@radix-ui/react-avatar",
-              "@radix-ui/react-dialog",
-              "@radix-ui/react-dropdown-menu",
-              "@radix-ui/react-popover",
-              "@radix-ui/react-select",
-              "@radix-ui/react-tabs",
-              "@radix-ui/react-tooltip",
-            ],
+      chunkSizeWarningLimit: 600,
+    },
+    // manualChunks must only apply to the client environment.
+    // Putting it at top-level build.rollupOptions breaks the SSR build
+    // because react (and other deps) are externalized for SSR -> Rollup error:
+    // "react cannot be included in manualChunks because it is resolved as external"
+    environments: {
+      client: {
+        build: {
+          rollupOptions: {
+            output: {
+              manualChunks: {
+                react: ["react", "react-dom"],
+                konva: ["konva", "react-konva"],
+                query: ["@tanstack/react-query", "@tanstack/react-router"],
+                dnd: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
+                supabase: ["@supabase/supabase-js"],
+                motion: ["framer-motion"],
+                charts: ["recharts"],
+                carousel: ["embla-carousel-react"],
+                cmdk: ["cmdk"],
+                colorthief: ["colorthief"],
+                radix: [
+                  "@radix-ui/react-accordion",
+                  "@radix-ui/react-alert-dialog",
+                  "@radix-ui/react-avatar",
+                  "@radix-ui/react-dialog",
+                  "@radix-ui/react-dropdown-menu",
+                  "@radix-ui/react-popover",
+                  "@radix-ui/react-select",
+                  "@radix-ui/react-tabs",
+                  "@radix-ui/react-tooltip",
+                ],
+              },
+            },
           },
         },
       },
-      chunkSizeWarningLimit: 600,
     },
     plugins: [
       tailwindcss(),
