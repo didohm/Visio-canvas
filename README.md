@@ -1,10 +1,12 @@
-# Remix of AI Moodboard Canvas
+# Visio — AI Moodboard Canvas
+
+A personal project by Mehmod Okasha.
 
 # AI Agent Prompt
 
 ## Project Overview
 
-Inspo is a web-based visual mood board and inspiration canvas platform that serves as a centralized hub for collecting, organizing, and sharing visual references. The product addresses the fragmentation problem where creatives use multiple disconnected tools (Pinterest, Figma, Notion, screenshots, bookmarks) to gather inspiration. Inspo consolidates this workflow into a single, visual-first interface optimized for speed, flexibility, and collaboration. The platform is designed for designers, creative directors, product managers, and creative teams who need rapid inspiration capture and intuitive visual organization without the complexity of full design tools or the social overhead of Pinterest.
+Visio is a web-based visual mood board and inspiration canvas platform that serves as a centralized hub for collecting, organizing, and sharing visual references. The product addresses the fragmentation problem where creatives use multiple disconnected tools (Pinterest, Figma, Notion, screenshots, bookmarks) to gather inspiration. Visio consolidates this workflow into a single, visual-first interface optimized for speed, flexibility, and collaboration. The platform is designed for designers, creative directors, product managers, and creative teams who need rapid inspiration capture and intuitive visual organization without the complexity of full design tools or the social overhead of Pinterest.
 
 ## Core Functionality
 
@@ -223,16 +225,6 @@ Inspo is a web-based visual mood board and inspiration canvas platform that serv
 - **Design System**: Figma file with components, color palette, typography, spacing guidelines
 
 - **Analytics Dashboard**: Custom dashboard showing key metrics (DAU, capture rate, collaboration events, retention)
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b2a3b266-2e46-46d2-99b2-5a7c9e0a4bbc).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 

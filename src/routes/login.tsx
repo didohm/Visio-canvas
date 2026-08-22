@@ -1,17 +1,34 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useState, useRef, useEffect, useMemo } from "react";
-import { Stage, Layer, Circle, Group } from "react-konva";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
+import { DotGridBg } from "@/components/canvas/DotGridBg";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search) => ({
+  validateSearch: (search: Record<string, unknown>) => ({
     redirect: (search.redirect as string) || "/dashboard",
   }),
   beforeLoad: ({ context, search }) => {
+    if (context.auth.isLoading) return;
     if (context.auth.isAuthenticated) {
-      throw redirect({ to: search.redirect as any });
+      const raw = search.redirect || "/dashboard";
+      // harden: block protocol-relative // and external hosts, only allow absolute paths
+      const getSafe = (r: string) => {
+        if (!r || r.startsWith("//")) return "/dashboard";
+        if (r.startsWith("http://") || r.startsWith("https://")) {
+          try {
+            const u = new URL(r);
+            const p = u.pathname + u.search;
+            return p.startsWith("/") && !p.startsWith("//") ? p : "/dashboard";
+          } catch {
+            return "/dashboard";
+          }
+        }
+        if (!r.startsWith("/")) return "/dashboard";
+        return r;
+      };
+      const target = getSafe(raw);
+      throw redirect({ to: target as any });
     }
   },
   component: LoginPage,
@@ -19,11 +36,19 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const search = Route.useSearch();
-  
+  const { auth } = Route.useRouteContext();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+
+  const friendlyAuthError = (message: string) => {
+    if (/invalid login credentials/i.test(message)) return "Incorrect email or password.";
+    if (/email not confirmed/i.test(message)) return "Please confirm your email before signing in.";
+    if (/too many requests|rate limit/i.test(message)) return "Too many attempts. Try again in a moment.";
+    return message;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,7 +56,9 @@ function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) {
-      toast.error(error.message);
+      // js-early-exit: surface a specific, actionable message instead of raw API text
+      toast.error(friendlyAuthError(error.message));
+      return;
     }
     // Router will auto-redirect via beforeLoad once auth state updates
   };
@@ -39,16 +66,28 @@ function LoginPage() {
   const handleGoogle = async () => {
     setGoogleLoading(true);
     const redirectTo = (search.redirect as string) || "/dashboard";
-    const { error } = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin + "/login?redirect=" + encodeURIComponent(redirectTo),
+    const safeRedirect = redirectTo.startsWith("/") && !redirectTo.startsWith("//") ? redirectTo : "/dashboard";
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/login?redirect=" + encodeURIComponent(safeRedirect),
+      },
     });
+    setGoogleLoading(false);
     if (error) {
-      setGoogleLoading(false);
-      toast.error(error.message);
+      toast.error(friendlyAuthError(error.message));
     }
   };
 
 
+
+  if (auth.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" aria-hidden />
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4">
@@ -56,15 +95,16 @@ function LoginPage() {
       <div className="relative z-10 w-full max-w-sm rounded-lg border border-border bg-card/90 p-8 shadow-sm backdrop-blur-sm">
         <div className="mb-8 text-center">
           <Link to="/" className="text-3xl font-semibold tracking-tight text-foreground">
-            Inspo
+            Visio
           </Link>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to your account</p>
         </div>
 
         <button
           onClick={handleGoogle}
-          disabled={googleLoading}
-          className="mb-4 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
+          disabled={googleLoading || loading}
+          aria-busy={googleLoading}
+          className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
@@ -81,7 +121,7 @@ function LoginPage() {
           <div className="h-px flex-1 bg-border" />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
             <input
@@ -90,7 +130,12 @@ function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={loading || googleLoading}
+              aria-describedby="email-hint"
+              className="w-full min-h-11 rounded-md border border-input bg-card px-3 py-2.5 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring disabled:opacity-50"
               placeholder="you@example.com"
             />
           </div>
@@ -103,14 +148,17 @@ function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring"
+              autoComplete="current-password"
+              disabled={loading || googleLoading}
+              className="w-full min-h-11 rounded-md border border-input bg-card px-3 py-2.5 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring disabled:opacity-50"
               placeholder="••••••••"
             />
           </div>
           <button
             type="submit"
-            disabled={loading}
-            className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
+            disabled={loading || googleLoading}
+            aria-busy={loading}
+            className="w-full min-h-11 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {loading ? "Signing in…" : "Sign In"}
           </button>
@@ -121,48 +169,6 @@ function LoginPage() {
           <Link to="/signup" className="font-medium text-primary hover:underline">Sign up</Link>
         </p>
       </div>
-    </div>
-  );
-}
-
-function DotGridBg() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 800, height: 600 });
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect;
-      setSize({ width, height });
-    });
-    ro.observe(el);
-    setSize({ width: el.clientWidth, height: el.clientHeight });
-    return () => ro.disconnect();
-  }, []);
-
-  const dots = useMemo(() => {
-    const spacing = 32;
-    const result: { x: number; y: number }[] = [];
-    for (let x = 0; x < size.width; x += spacing) {
-      for (let y = 0; y < size.height; y += spacing) {
-        result.push({ x, y });
-      }
-    }
-    return result;
-  }, [size.width, size.height]);
-
-  return (
-    <div ref={containerRef} className="absolute inset-0">
-      <Stage width={size.width} height={size.height}>
-        <Layer>
-          <Group>
-            {dots.map((dot, i) => (
-              <Circle key={i} x={dot.x} y={dot.y} radius={1} fill="#c0c0c8" listening={false} />
-            ))}
-          </Group>
-        </Layer>
-      </Stage>
     </div>
   );
 }

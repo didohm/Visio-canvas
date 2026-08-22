@@ -1,16 +1,24 @@
-import { useRef, useEffect, useCallback } from "react";
-import { Image as KonvaImage, Transformer } from "react-konva";
+import { useRef, useEffect, useCallback, memo, useState } from "react";
+import { Image as KonvaImage, Rect, Text as KonvaText, Transformer } from "react-konva";
 import useImage from "@/hooks/use-konva-image";
+import type { BoardItem } from "@/lib/canvas-types";
 
-interface BoardItem {
-  id: string;
-  image_url: string | null;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  rotation: number;
-  z_index: number;
+function useAccentColor() {
+  const [c, setC] = useState(() => {
+    if (typeof document === "undefined") return "oklch(0.55 0.22 264)";
+    return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "oklch(0.55 0.22 264)";
+  });
+  useEffect(() => {
+    const update = () => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      if (v) setC(v);
+    };
+    update();
+    const obs = new MutationObserver(update);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+  return c;
 }
 
 interface Props {
@@ -21,10 +29,12 @@ interface Props {
   onContextMenu?: (e: any) => void;
 }
 
-export function CanvasImage({ item, isSelected, onSelect, onUpdate, onContextMenu }: Props) {
+// rerender-memo: avoid re-rendering off-screen images on selection changes elsewhere
+export const CanvasImage = memo(function CanvasImage({ item, isSelected, onSelect, onUpdate, onContextMenu }: Props) {
   const imageRef = useRef<any>(null);
   const trRef = useRef<any>(null);
-  const [image] = useImage(item.image_url || "", "anonymous");
+  const [image, status] = useImage(item.image_url || "", "anonymous");
+  const accent = useAccentColor();
 
   useEffect(() => {
     if (isSelected && trRef.current && imageRef.current) {
@@ -69,7 +79,63 @@ export function CanvasImage({ item, isSelected, onSelect, onUpdate, onContextMen
     });
   }, [onUpdate]);
 
-  if (!image) return null;
+  // loading / failed placeholder — keeps layout stable and gives user feedback
+  if (!image) {
+    const isLoading = status === "loading";
+    return (
+      <>
+        <Rect
+          ref={imageRef}
+          x={item.x}
+          y={item.y}
+          width={item.width}
+          height={item.height}
+          rotation={item.rotation}
+          fill={isLoading ? "#E8EAF0" : "#FEE2E2"}
+          stroke={isLoading ? "#CBD5E1" : "#FCA5A5"}
+          strokeWidth={1}
+          dash={isLoading ? [6, 6] : undefined}
+          cornerRadius={12}
+          draggable
+          onClick={onSelect}
+          onTap={onSelect}
+          onDragEnd={handleDragEnd}
+          onTransformEnd={handleTransformEnd}
+          onContextMenu={onContextMenu}
+          perfectDrawEnabled={false}
+        />
+        {!isLoading && (
+          <KonvaText
+            x={item.x}
+            y={item.y + item.height / 2 - 8}
+            width={item.width}
+            align="center"
+            text="Failed to load"
+            fontSize={12}
+            fontFamily='"Albert Sans", sans-serif'
+            fill="#991B1B"
+            listening={false}
+          />
+        )}
+        {isSelected && (
+          <Transformer
+            ref={trRef}
+            rotateEnabled
+            boundBoxFunc={(oldBox, newBox) => {
+              if (Math.abs(newBox.width) < 20 || Math.abs(newBox.height) < 20) return oldBox;
+              return newBox;
+            }}
+            borderStroke={accent}
+            borderStrokeWidth={1.5}
+            anchorStroke={accent}
+            anchorFill="#fff"
+            anchorSize={8}
+            anchorCornerRadius={2}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -82,6 +148,8 @@ export function CanvasImage({ item, isSelected, onSelect, onUpdate, onContextMen
         height={item.height}
         rotation={item.rotation}
         draggable
+        perfectDrawEnabled={false}
+        shadowForStrokeEnabled={false}
         onClick={onSelect}
         onTap={onSelect}
         onDragEnd={handleDragEnd}
@@ -98,14 +166,13 @@ export function CanvasImage({ item, isSelected, onSelect, onUpdate, onContextMen
           ref={trRef}
           rotateEnabled
           boundBoxFunc={(oldBox, newBox) => {
-            if (Math.abs(newBox.width) < 20 || Math.abs(newBox.height) < 20) {
-              return oldBox;
-            }
+            // js-early-exit: reject too-small boxes immediately
+            if (Math.abs(newBox.width) < 20 || Math.abs(newBox.height) < 20) return oldBox;
             return newBox;
           }}
-          borderStroke="oklch(0.55 0.22 264)"
+          borderStroke={accent}
           borderStrokeWidth={1.5}
-          anchorStroke="oklch(0.55 0.22 264)"
+          anchorStroke={accent}
           anchorFill="#fff"
           anchorSize={8}
           anchorCornerRadius={2}
@@ -113,4 +180,4 @@ export function CanvasImage({ item, isSelected, onSelect, onUpdate, onContextMen
       )}
     </>
   );
-}
+});

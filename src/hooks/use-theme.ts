@@ -2,12 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 
 type Theme = "light" | "dark";
 
-const STORAGE_KEY = "inspo-theme";
+const STORAGE_KEY = "visio-theme";
 
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window === "undefined") return "light";
-    return (localStorage.getItem(STORAGE_KEY) as Theme) || "light";
+    const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
+    if (stored) return stored;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
 
   useEffect(() => {
@@ -19,6 +21,17 @@ export function useTheme() {
     }
     localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
+
+  // Keep in sync with system changes if user hasn't manually toggled
+  useEffect(() => {
+    const mql = window.matchMedia("(prefers-color-scheme: dark)");
+    const handler = (e: MediaQueryListEvent) => {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) setThemeState(e.matches ? "dark" : "light");
+    };
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }, []);
 
   const toggleTheme = useCallback(() => {
     setThemeState((prev) => (prev === "light" ? "dark" : "light"));

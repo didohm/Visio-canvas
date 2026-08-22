@@ -1,11 +1,16 @@
-import { createLovableConfig } from "lovable-agent-playwright-config/config";
+import { defineConfig, devices } from "@playwright/test";
 
-export default createLovableConfig({
+export default defineConfig({
   // Tests should be placed in the 'e2e' folder (default)
-  // Add your custom playwright configuration overrides here
-  // Example:
-  // timeout: 60000,
-  // use: {
-  //   baseURL: 'http://localhost:3000',
-  // },
+  testDir: "./e2e",
+  timeout: 60000,
+  use: {
+    baseURL: "http://localhost:8080",
+  },
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
 });

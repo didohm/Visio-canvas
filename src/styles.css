@@ -50,10 +50,11 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --font-sans: "Albert Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --background: oklch(0.985 0 0);
+  /* Warm paper — distinctive studio desk feel, not flat gray */
+  --background: oklch(0.986 0.006 85);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -63,15 +64,15 @@
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.965 0 0);
   --secondary-foreground: oklch(0.25 0 0);
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.55 0 0);
-  --accent: oklch(0.145 0 0);
+  --muted: oklch(0.965 0.008 85);
+  --muted-foreground: oklch(0.52 0.01 85);
+  --accent: oklch(0.55 0.22 264);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.925 0 0);
-  --input: oklch(0.925 0 0);
-  --ring: oklch(0.145 0 0);
+  --border: oklch(0.92 0.008 85);
+  --input: oklch(0.92 0.008 85);
+  --ring: oklch(0.55 0.22 264);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -85,7 +86,9 @@
   --sidebar-accent-foreground: oklch(0.25 0 0);
   --sidebar-border: oklch(0.925 0 0);
   --sidebar-ring: oklch(0.145 0 0);
-  --canvas-dot: oklch(0.85 0 0);
+  /* Signature: warm dot + subtle canvas depth */
+  --canvas-dot: oklch(0.86 0.01 85);
+  --canvas-bg: oklch(0.986 0.006 85);
 }
 
 .dark {
@@ -101,13 +104,14 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.22 0 0);
   --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(1 0 0);
-  --accent-foreground: oklch(0.165 0 0);
+  /* Keep violet accent in dark — distinctive, not flat white */
+  --accent: oklch(0.62 0.19 264);
+  --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.25 0 0);
   --input: oklch(0.25 0 0);
-  --ring: oklch(1 0 0);
+  --ring: oklch(0.62 0.19 264);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);

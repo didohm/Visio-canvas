@@ -1,12 +1,12 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useState, useRef, useEffect, useMemo } from "react";
-import { Stage, Layer, Circle, Group } from "react-konva";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { toast } from "sonner";
+import { DotGridBg } from "@/components/canvas/DotGridBg";
 
 export const Route = createFileRoute("/signup")({
   beforeLoad: ({ context }) => {
+    if (context.auth.isLoading) return;
     if (context.auth.isAuthenticated) {
       throw redirect({ to: "/dashboard" });
     }
@@ -15,11 +15,20 @@ export const Route = createFileRoute("/signup")({
 });
 
 function SignupPage() {
+  const { auth } = Route.useRouteContext();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [sent, setSent] = useState(false);
+
+  if (auth.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" aria-hidden />
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,8 +48,11 @@ function SignupPage() {
 
   const handleGoogle = async () => {
     setGoogleLoading(true);
-    const { error } = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin + "/login?redirect=" + encodeURIComponent("/dashboard"),
+      },
     });
     setGoogleLoading(false);
     if (error) {
@@ -53,7 +65,7 @@ function SignupPage() {
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4">
         <DotGridBg />
         <div className="relative z-10 w-full max-w-sm rounded-lg border border-border bg-card/90 p-8 text-center shadow-sm backdrop-blur-sm">
-          <Link to="/" className="text-3xl font-semibold tracking-tight text-foreground">Inspo</Link>
+          <Link to="/" className="text-3xl font-semibold tracking-tight text-foreground">Visio</Link>
           <p className="mt-4 text-sm text-muted-foreground">Check your email for a confirmation link.</p>
           <Link to="/login" search={{ redirect: "/dashboard" }} className="mt-6 inline-block text-sm font-medium text-primary hover:underline">
             Back to Sign In
@@ -68,14 +80,15 @@ function SignupPage() {
       <DotGridBg />
       <div className="relative z-10 w-full max-w-sm rounded-lg border border-border bg-card/90 p-8 shadow-sm backdrop-blur-sm">
         <div className="mb-8 text-center">
-          <Link to="/" className="text-3xl font-semibold tracking-tight text-foreground">Inspo</Link>
+          <Link to="/" className="text-3xl font-semibold tracking-tight text-foreground">Visio</Link>
           <p className="mt-2 text-sm text-muted-foreground">Create your account</p>
         </div>
 
         <button
           onClick={handleGoogle}
-          disabled={googleLoading}
-          className="mb-4 flex w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
+          disabled={googleLoading || loading}
+          aria-busy={googleLoading}
+          className="mb-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted disabled:opacity-50"
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
@@ -92,7 +105,7 @@ function SignupPage() {
           <div className="h-px flex-1 bg-border" />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-foreground">Email</label>
             <input
@@ -101,7 +114,11 @@ function SignupPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              disabled={loading || googleLoading}
+              className="w-full min-h-11 rounded-md border border-input bg-card px-3 py-2.5 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring disabled:opacity-50"
               placeholder="you@example.com"
             />
           </div>
@@ -114,14 +131,17 @@ function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring"
+              autoComplete="new-password"
+              disabled={loading || googleLoading}
+              className="w-full min-h-11 rounded-md border border-input bg-card px-3 py-2.5 text-sm text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-ring disabled:opacity-50"
               placeholder="••••••••"
             />
           </div>
           <button
             type="submit"
-            disabled={loading}
-            className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
+            disabled={loading || googleLoading}
+            aria-busy={loading}
+            className="w-full min-h-11 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {loading ? "Creating account…" : "Create Account"}
           </button>
@@ -132,48 +152,6 @@ function SignupPage() {
           <Link to="/login" search={{ redirect: "/dashboard" }} className="font-medium text-primary hover:underline">Sign in</Link>
         </p>
       </div>
-    </div>
-  );
-}
-
-function DotGridBg() {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 800, height: 600 });
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect;
-      setSize({ width, height });
-    });
-    ro.observe(el);
-    setSize({ width: el.clientWidth, height: el.clientHeight });
-    return () => ro.disconnect();
-  }, []);
-
-  const dots = useMemo(() => {
-    const spacing = 32;
-    const result: { x: number; y: number }[] = [];
-    for (let x = 0; x < size.width; x += spacing) {
-      for (let y = 0; y < size.height; y += spacing) {
-        result.push({ x, y });
-      }
-    }
-    return result;
-  }, [size.width, size.height]);
-
-  return (
-    <div ref={containerRef} className="absolute inset-0">
-      <Stage width={size.width} height={size.height}>
-        <Layer>
-          <Group>
-            {dots.map((dot, i) => (
-              <Circle key={i} x={dot.x} y={dot.y} radius={1} fill="#c0c0c8" listening={false} />
-            ))}
-          </Group>
-        </Layer>
-      </Stage>
     </div>
   );
 }

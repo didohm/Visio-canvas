@@ -174,6 +174,37 @@ export default defineConfig(({ command }) => {
         "@": path.resolve(__dirname, "./src"),
       },
     },
+    build: {
+      // bundle-splitting & bundle-analyzable-paths
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            react: ["react", "react-dom"],
+            konva: ["konva", "react-konva"],
+            query: ["@tanstack/react-query", "@tanstack/react-router"],
+            dnd: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
+            supabase: ["@supabase/supabase-js"],
+            motion: ["framer-motion"],
+            charts: ["recharts"],
+            carousel: ["embla-carousel-react"],
+            cmdk: ["cmdk"],
+            colorthief: ["colorthief"],
+            radix: [
+              "@radix-ui/react-accordion",
+              "@radix-ui/react-alert-dialog",
+              "@radix-ui/react-avatar",
+              "@radix-ui/react-dialog",
+              "@radix-ui/react-dropdown-menu",
+              "@radix-ui/react-popover",
+              "@radix-ui/react-select",
+              "@radix-ui/react-tabs",
+              "@radix-ui/react-tooltip",
+            ],
+          },
+        },
+      },
+      chunkSizeWarningLimit: 600,
+    },
     plugins: [
       tailwindcss(),
       tsConfigPaths({

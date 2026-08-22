@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["design-system/visio/MASTER.md"],
+  "permission": {
+    "edit": "allow",
+    "bash": {
+      "*": "allow",
+      "npx skills add *-g*": "deny",
+      "npm publish *": "ask",
+      "git push *": "ask",
+      "wrangler deploy *": "ask",
+      "supabase db reset *": "ask"
+    }
+  }
+}

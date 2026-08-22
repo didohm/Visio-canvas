@@ -1,15 +1,23 @@
-import { useRef, useEffect, useCallback, useState } from "react";
+import { useRef, useEffect, useCallback, useState, memo, useMemo } from "react";
 import { Text as KonvaText, Transformer } from "react-konva";
+import type { BoardItem } from "@/lib/canvas-types";
 
-interface BoardItem {
-  id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  rotation: number;
-  z_index: number;
-  metadata: any;
+function useAccentColor() {
+  const [c, setC] = useState(() => {
+    if (typeof document === "undefined") return "oklch(0.55 0.22 264)";
+    return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "oklch(0.55 0.22 264)";
+  });
+  useEffect(() => {
+    const update = () => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      if (v) setC(v);
+    };
+    update();
+    const obs = new MutationObserver(update);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => obs.disconnect();
+  }, []);
+  return c;
 }
 
 interface Props {
@@ -25,16 +33,42 @@ interface Props {
 
 const DEFAULT_FONT_SIZE = 18;
 
-export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu, stageRef, stageScale, stagePos }: Props) {
+// server-hoist-static-io: hoist outside component
+const FONT_FAMILY = '"Albert Sans", ui-sans-serif, system-ui, sans-serif';
+
+export const CanvasText = memo(function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu, stageRef, stageScale, stagePos }: Props) {
   const textRef = useRef<any>(null);
   const trRef = useRef<any>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const accent = useAccentColor();
   const [textColor, setTextColor] = useState("#000000");
   const [isEditing, setIsEditing] = useState(false);
 
-  const fontSize = item.metadata?.fontSize ?? DEFAULT_FONT_SIZE;
-
-  // Theme-aware text color
+  // cleanup textarea if component unmounts while editing
   useEffect(() => {
+    return () => {
+      const t = textareaRef.current;
+      if (t?.parentNode) t.parentNode.removeChild(t);
+      textareaRef.current = null;
+      if (textRef.current) {
+        textRef.current.show();
+        textRef.current.getLayer()?.batchDraw();
+      }
+      if (trRef.current) trRef.current.show();
+    };
+  }, []);
+
+  const metadata = item.metadata as { text?: string; fontSize?: number; fill?: string } | null;
+  const fontSize = useMemo(() => metadata?.fontSize ?? DEFAULT_FONT_SIZE, [metadata?.fontSize]);
+  const text = useMemo(() => metadata?.text || "Text", [metadata?.text]);
+  const customFill = (metadata as any)?.fill as string | undefined;
+
+  // Theme-aware text color — js-cache-storage for repeated reads, but respect custom fill from palette
+  useEffect(() => {
+    if (customFill) {
+      setTextColor(customFill);
+      return;
+    }
     const update = () => {
       const isDark = document.documentElement.classList.contains("dark");
       setTextColor(isDark ? "#ffffff" : "#000000");
@@ -43,7 +77,7 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
     const observer = new MutationObserver(update);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => observer.disconnect();
-  }, []);
+  }, [customFill]);
 
   useEffect(() => {
     if (isSelected && trRef.current && textRef.current && !isEditing) {
@@ -81,7 +115,7 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
       y: node.y(),
       width: newWidth,
       rotation: node.rotation(),
-      metadata: { ...item.metadata, text: item.metadata?.text || "Text", fontSize: newFontSize },
+      metadata: { ...(item.metadata as object ?? {}), text: item.metadata?.text || "Text", fontSize: newFontSize },
     });
   }, [onUpdate, item.metadata]);
 
@@ -100,6 +134,7 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
     const absScale = node.getAbsoluteScale();
 
     const textarea = document.createElement("textarea");
+    textareaRef.current = textarea;
     document.body.appendChild(textarea);
 
     textarea.value = item.metadata?.text || "Text";
@@ -109,9 +144,9 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
     textarea.style.width = `${node.width() * absScale.x}px`;
     textarea.style.minHeight = `${node.height() * absScale.y}px`;
     textarea.style.fontSize = `${fontSize * absScale.x}px`;
-    textarea.style.fontFamily = '"Inter", ui-sans-serif, system-ui, sans-serif';
+    textarea.style.fontFamily = '"Albert Sans", ui-sans-serif, system-ui, sans-serif';
     textarea.style.fontWeight = "700";
-    textarea.style.border = "2px solid oklch(0.55 0.22 264)";
+    textarea.style.border = `2px solid ${accent}`;
     textarea.style.borderRadius = "4px";
     textarea.style.padding = "4px";
     textarea.style.margin = "0";
@@ -133,20 +168,19 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
       finished = true;
       const newText = textarea.value;
       if (textarea.parentNode) document.body.removeChild(textarea);
+      textareaRef.current = null;
       node.show();
       if (trRef.current) trRef.current.show();
       node.getLayer()?.batchDraw();
       setIsEditing(false);
-      onUpdate({ metadata: { ...item.metadata, text: newText, fontSize } });
+      onUpdate({ metadata: { ...(item.metadata as object ?? {}), text: newText, fontSize } as any });
     };
 
     textarea.addEventListener("blur", finish);
     textarea.addEventListener("keydown", (e) => {
       if (e.key === "Escape") textarea.blur();
     });
-  }, [item.metadata, fontSize, stageRef, textColor, onUpdate]);
-
-  const text = item.metadata?.text || "Text";
+  }, [item.metadata, fontSize, stageRef, textColor, accent, onUpdate]);
 
   return (
     <>
@@ -158,12 +192,13 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
         width={item.width}
         rotation={item.rotation}
         fontSize={fontSize}
-        fontFamily='"Inter", ui-sans-serif, system-ui, sans-serif'
+        fontFamily={FONT_FAMILY}
         fontStyle="bold"
         fill={textColor}
         lineHeight={1.4}
         draggable
         perfectDrawEnabled={false}
+        shadowForStrokeEnabled={false}
         onClick={onSelect}
         onTap={onSelect}
         onDragEnd={handleDragEnd}
@@ -181,9 +216,9 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
             if (Math.abs(newBox.width) < 20 || Math.abs(newBox.height) < 20) return oldBox;
             return newBox;
           }}
-          borderStroke="oklch(0.55 0.22 264)"
+          borderStroke={accent}
           borderStrokeWidth={1.5}
-          anchorStroke="oklch(0.55 0.22 264)"
+          anchorStroke={accent}
           anchorFill="#fff"
           anchorSize={8}
           anchorCornerRadius={2}
@@ -191,4 +226,4 @@ export function CanvasText({ item, isSelected, onSelect, onUpdate, onContextMenu
       )}
     </>
   );
-}
+});

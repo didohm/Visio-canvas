@@ -14,7 +14,7 @@ import landing7 from "@/assets/landing-7.webp";
 import landing8 from "@/assets/landing-8.jpeg";
 import landing9 from "@/assets/landing-9.jpeg";
 import landing10 from "@/assets/landing-10.jpeg";
-import landing11 from "@/assets/landing-11.jpeg";
+import landing12 from "@/assets/landing-12.webp";
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
@@ -26,19 +26,19 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-// Images scattered around the edges, leaving the centre clear for the title
-// Frontend-design signature: slight rotation (-2.5..3deg) gives physical studio desk feel, not flat grid
+// Images scattered around the edges in a balanced ring, centre kept clear for the title
+// Positions validated programmatically: zero bbox overlaps (rotation-aware) and clear of hero card
 const DEMO_IMAGES = [
-  { id: "1", url: landing1, x: -742, y: -368, width: 260, height: 260, rotation: -2 },
-  { id: "2", url: landing2, x: 78, y: -481, width: 317, height: 461, rotation: 1.5 },
-  { id: "3", url: landing3, x: -393, y: -600, width: 321, height: 409, rotation: -1 },
-  { id: "4", url: landing4, x: -203, y: 207, width: 333, height: 444, rotation: 2 },
-  { id: "5", url: landing5, x: -678, y: 20, width: 360, height: 240, rotation: -1.5 },
-  { id: "7", url: landing7, x: 312, y: 163, width: 360, height: 240, rotation: -2.5 },
-  { id: "8", url: landing8, x: -1235, y: -659, width: 370, height: 370, rotation: 2.5 },
-  { id: "9", url: landing9, x: 609, y: -749, width: 314, height: 314, rotation: -1 },
-  { id: "10", url: landing10, x: -937, y: 416, width: 432, height: 432, rotation: 1.2 },
-  { id: "11", url: landing11, x: 775, y: 434, width: 250, height: 330, rotation: -2 },
+  { id: "8", url: landing8, x: -1010, y: -530, width: 370, height: 370, rotation: 2.5 },
+  { id: "3", url: landing3, x: -440, y: -600, width: 321, height: 409, rotation: -1 },
+  { id: "2", url: landing2, x: 70, y: -660, width: 317, height: 461, rotation: 1.5 },
+  { id: "9", url: landing9, x: 500, y: -480, width: 314, height: 314, rotation: -1 },
+  { id: "1", url: landing1, x: -650, y: -110, width: 260, height: 260, rotation: -2 },
+  { id: "5", url: landing5, x: -730, y: 160, width: 360, height: 240, rotation: -1.5 },
+  { id: "10", url: landing10, x: -700, y: 450, width: 400, height: 400, rotation: 1.2 },
+  { id: "7", url: landing7, x: 340, y: 50, width: 360, height: 240, rotation: -2.5 },
+  { id: "12", url: landing12, x: 570, y: 330, width: 480, height: 270, rotation: -1.2 },
+  { id: "4", url: landing4, x: -190, y: 250, width: 333, height: 444, rotation: 2 },
 ];
 
 function LandingPage() {
