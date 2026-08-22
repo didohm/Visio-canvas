@@ -17,12 +17,32 @@ export function useAuth(): AuthState {
   useEffect(() => {
     let mounted = true;
 
+    const cleanAuthUrl = () => {
+      if (typeof window === 'undefined') return;
+      const { hash, search, pathname } = window.location;
+      const hasTokensInHash = hash.includes('access_token') || hash.includes('refresh_token') || hash.includes('error_description');
+      const hasCodeInSearch = search.includes('code=');
+      if (hasTokensInHash || hasCodeInSearch) {
+        // Keep pathname + search without code param, drop hash
+        const url = new URL(window.location.href);
+        url.hash = '';
+        if (hasCodeInSearch) {
+          url.searchParams.delete('code');
+          url.searchParams.delete('error');
+          url.searchParams.delete('error_description');
+        }
+        window.history.replaceState(null, '', url.pathname + url.search);
+      }
+    };
+
     // Fast initial check — resolves from localStorage without network
+    // With detectSessionInUrl:true, getSession() will also parse #access_token or ?code
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!mounted) return;
       setSession(session);
       setUser(session?.user ?? null);
       setIsLoading(false);
+      if (session) cleanAuthUrl();
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -31,6 +51,7 @@ export function useAuth(): AuthState {
         setSession(session);
         setUser(session?.user ?? null);
         setIsLoading(false);
+        if (session) cleanAuthUrl();
       }
     );
 
