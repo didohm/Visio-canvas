@@ -1,7 +1,5 @@
 # Visio — AI Moodboard Canvas
 
-A personal project by Mehmod Okasha.
-
 # AI Agent Prompt
 
 ## Project Overview
